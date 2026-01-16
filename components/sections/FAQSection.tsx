@@ -63,14 +63,15 @@ const faqData = [
                     <li>
                         <strong className="text-quintes-text">1. GTD (Guaranteed) phase</strong>
                         <ul className="mt-2 ml-4 space-y-1 text-sm">
-                            <li>• Only allowlisted addresses can mint</li>
+                            <li>• Only whitelisted addresses can mint</li>
+                            <li>• If you are on the list, your NFT is guaranteed</li>
                             <li>• 1 NFT per wallet</li>
                         </ul>
                     </li>
                     <li>
                         <strong className="text-quintes-text">2. FCFS (First-Come, First-Served) phase</strong>
                         <ul className="mt-2 ml-4 space-y-1 text-sm">
-                            <li>• Open to everyone</li>
+                            <li>• Only whitelisted addresses can mint</li>
                             <li>• Any remaining supply from GTD becomes mintable</li>
                             <li>• Still 1 NFT per wallet</li>
                         </ul>

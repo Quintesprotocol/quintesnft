@@ -33,23 +33,29 @@ export default function AboutSection() {
                         </p>
 
                         <p>
-                            Each wallet can mint exactly one NFT. The mint runs in two phases:
+                            The mint happens in two phases, both drawing from the same 1,000-NFT pool:
                         </p>
 
-                        <ul className="space-y-3 ml-6">
-                            <li className="flex items-start gap-3">
-                                <span className="w-1.5 h-1.5 rounded-full bg-quintes-border mt-2.5 flex-shrink-0" />
-                                <span>
-                                    <strong className="text-quintes-text">GTD (Guaranteed) phase:</strong> allowlisted addresses only
-                                </span>
+                        <ol className="space-y-3 ml-4">
+                            <li>
+                                <strong className="text-quintes-text">1. GTD (Guaranteed) phase</strong>
+                                <ul className="mt-2 ml-4 space-y-1 text-sm">
+                                    <li>• Only whitelisted addresses can mint</li>
+                                    <li>• If you are on the list, your NFT is guaranteed</li>
+                                    <li>• 1 NFT per wallet</li>
+                                </ul>
                             </li>
-                            <li className="flex items-start gap-3">
-                                <span className="w-1.5 h-1.5 rounded-full bg-quintes-border mt-2.5 flex-shrink-0" />
-                                <span>
-                                    <strong className="text-quintes-text">FCFS (First-Come, First-Served) phase:</strong> remaining supply, open to anyone
-                                </span>
+                            <li>
+                                <strong className="text-quintes-text">2. FCFS (First-Come, First-Served) phase</strong>
+                                <ul className="mt-2 ml-4 space-y-1 text-sm">
+                                    <li>• Only whitelisted addresses can mint</li>
+                                    <li>• Any remaining supply from GTD becomes mintable</li>
+                                    <li>• Still 1 NFT per wallet</li>
+                                </ul>
                             </li>
-                        </ul>
+                        </ol>
+
+                        <p>Once total supply hits 1,000, minting is permanently closed.</p>
 
                         <p>
                             These NFTs are designed with future on-chain utility in mind: holders will be the first
