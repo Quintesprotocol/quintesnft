@@ -1,5 +1,6 @@
 import { useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { QuintesABI, QUINTES_CONTRACT_ADDRESS } from "@/lib/contract";
+import { targetChainId } from "@/lib/wagmi";
 
 export function useMintGTD() {
     const { data: hash, writeContract, isPending, error } = useWriteContract();
@@ -14,6 +15,7 @@ export function useMintGTD() {
             abi: QuintesABI,
             functionName: "mintGTD",
             args: [proof as `0x${string}`[]],
+            chainId: targetChainId,
         });
     };
 

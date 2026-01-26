@@ -2419,13 +2419,9 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
     // Configuration Events
     event MaxSupplyUpdated(uint256 oldSupply, uint256 newSupply, address indexed updatedBy);
     event PriceUpdated(uint256 oldPrice, uint256 newPrice, address indexed updatedBy);
-    event MerkleRootUpdated(bytes32 indexed oldRoot, bytes32 indexed newRoot, address indexed updatedBy);
     event UriPrefixUpdated(string oldPrefix, string newPrefix, address indexed updatedBy);
-    event UriSuffixUpdated(string oldSuffix, string newSuffix, address indexed updatedBy);
-    event PreRevealUriUpdated(string oldUri, string newUri, address indexed updatedBy);
 
     // State Events
-    event RevealedStateChanged(bool newState, address indexed changedBy);
     event PausedStateChanged(bool newState, address indexed changedBy);
     event GtdPhaseStateChanged(bool newState, address indexed changedBy);
     event FcfsPhaseStateChanged(bool newState, address indexed changedBy);
@@ -2435,7 +2431,7 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
 
     // Mint Events
     event MintedGTD(address indexed minter, uint256 tokenId, bytes32 merkleRoot);
-    event MintedFCFS(address indexed minter, uint256 tokenId);
+    event MintedFCFS(address indexed minter, uint256 tokenId, bytes32 merkleRoot);
     event OwnerMinted(address indexed to, uint256 quantity, uint256 totalMinted);
     event AirdropSkipped(address indexed recipient, string reason);
     event AirdropCompleted(uint256 totalRecipients, uint256 successfulMints);
@@ -2443,11 +2439,17 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
     // Blacklist Events
     event BlacklistUpdated(address indexed account, bool status);
 
+    // Team Events
+    event TeamMinted(address indexed teamMember, uint256 quantity);
+
+    // Merkle Root Events
+    event GtdMerkleRootUpdated(bytes32 indexed oldRoot, bytes32 indexed newRoot, address indexed updatedBy);
+    event FcfsMerkleRootUpdated(bytes32 indexed oldRoot, bytes32 indexed newRoot, address indexed updatedBy);
+
     // ====== Metadata config ======
 
-    string public uriPrefix = "ipfs://YOUR_BASE_URI/";
-    string public uriSuffix = ".json";
-    string public preRevealMetadataUri = "ipfs://YOUR_PREREVEAL_URI.json";
+    string private _uriPrefix = "ipfs://bafkreibeeouljmw42mbdrv6fw5ydvhsavh3357subqaeyewbzosgigrl2a";
+    string private _contractURI = "ipfs://bafkreide3zpvha65lgqys3nrmgnlqj2t3lztsautdy5dncwscwkbsiiwnm"; // Collection-level metadata for OpenSea
 
     // ====== Supply / pricing ======
 
@@ -2465,10 +2467,10 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
     // GTD = guaranteed mint phase (allowlist / collabs / ambassadors)
     // FCFS = first-come-first-served phase (public leftover pool)
 
-    bytes32 public gtdMerkleRoot; // Merkle root for GTD allowlist
+    bytes32 public gtdMerkleRoot = 0xf9ff90bbf503b663157d5a5d8ccd740660faf7f0948043acba26cc9dc2c662a5; // Merkle root for GTD allowlist
+    bytes32 public fcfsMerkleRoot = 0x78383b4f44e9e65585154fa18f939615fb45ba346b0b22157bcf25b03ff98f99; // Merkle root for FCFS allowlist
 
     bool public paused = false;
-    bool public revealed = false;
     bool public gtdPhaseActive = false;
     bool public fcfsPhaseActive = false;
 
@@ -2485,12 +2487,24 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
     // Blacklist
     mapping(address => bool) public blacklisted;
 
+    // Team minting
+    address[] public teamWallets;
+    mapping(address => uint256) public teamMinted;
+    uint256 public constant MAX_TEAM_MINT_PER_WALLET = 25;
+
     // Mint counters
     uint256 public gtdMintCount;
     uint256 public fcfsMintCount;
 
     constructor() ERC721A("Quintes", "QUINTES") {
         _setDefaultRoyalty(owner(), 500); // 5%
+
+        teamWallets = [
+            0x77EC7217E1fe9f1D114AcB130835537672100A4E,
+            0xe42C825Fbbe9B1101001fBa9aCF3829Eb709D740,
+            0x8c2865E01a2904a46Bd7084A4E4Cf72541429ACe,
+            0x14c4A82038c435548BAbA507b8d8A710F660664B
+        ];
     }
 
     // ====== Modifiers ======
@@ -2557,9 +2571,10 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
      * @notice First-come-first-served phase (FCFS).
      * Any wallet can mint at most 1 NFT total (if they did NOT mint in GTD).
      * Leftover GTD supply + FCFS allocation all come from the same pool.
+     * FCFS is Merkle-based; leaf = keccak256(abi.encodePacked(wallet)).
      */
     // forge-lint: disable-next-line(mixed-case-function)
-    function mintFCFS()
+    function mintFCFS(bytes32[] calldata merkleProof)
         external
         payable
         notPaused
@@ -2570,11 +2585,47 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
         require(!hasMinted[msg.sender], "Wallet already minted");
         require(msg.value == price, "Incorrect ETH amount");
 
+        // Verify FCFS allowlist membership
+        // forge-lint: disable-next-line(asm-keccak256)
+        bytes32 leaf = keccak256(abi.encodePacked(msg.sender));
+        require(
+            MerkleProof.verify(merkleProof, fcfsMerkleRoot, leaf),
+            "Not in FCFS allowlist"
+        );
+
         fcfsMinted[msg.sender] = true;
         hasMinted[msg.sender] = true;
         _safeMint(msg.sender, 1);
         fcfsMintCount++;
-        emit MintedFCFS(msg.sender, _nextTokenId() - 1);
+        emit MintedFCFS(msg.sender, _nextTokenId() - 1, fcfsMerkleRoot);
+    }
+
+    /**
+     * @notice Team mint function for designated wallets.
+     * Can mint up to 25 NFTs once GTD phase is active.
+     */
+    function teamMint(uint256 quantity)
+        external
+        notPaused
+        notBlacklisted
+        supplyCompliance(quantity)
+    {
+        require(gtdPhaseActive || fcfsPhaseActive, "GTD or FCFS phase not active");
+        
+        bool isTeam = false;
+        for (uint256 i = 0; i < teamWallets.length; i++) {
+            if (teamWallets[i] == msg.sender) {
+                isTeam = true;
+                break;
+            }
+        }
+        require(isTeam, "Not a team wallet");
+        require(teamMinted[msg.sender] + quantity <= MAX_TEAM_MINT_PER_WALLET, "Exceeds team mint limit");
+
+        teamMinted[msg.sender] += quantity;
+        hasMinted[msg.sender] = true;
+        _safeMint(msg.sender, quantity);
+        emit TeamMinted(msg.sender, quantity);
     }
 
     // ====== Owner / backend minting (for Quintes reserves, collabs, etc.) ======
@@ -2662,30 +2713,27 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
     function setGtdMerkleRoot(bytes32 _root) external onlyOwner {
         bytes32 oldRoot = gtdMerkleRoot;
         gtdMerkleRoot = _root;
-        emit MerkleRootUpdated(oldRoot, _root, msg.sender);
+        emit GtdMerkleRootUpdated(oldRoot, _root, msg.sender);
     }
 
-    function setUriPrefix(string memory _uriPrefix) external onlyOwner {
-        string memory oldPrefix = uriPrefix;
-        uriPrefix = _uriPrefix;
-        emit UriPrefixUpdated(oldPrefix, _uriPrefix, msg.sender);
+    function setFcfsMerkleRoot(bytes32 _root) external onlyOwner {
+        bytes32 oldRoot = fcfsMerkleRoot;
+        fcfsMerkleRoot = _root;
+        emit FcfsMerkleRootUpdated(oldRoot, _root, msg.sender);
     }
 
-    function setUriSuffix(string memory _uriSuffix) external onlyOwner {
-        string memory oldSuffix = uriSuffix;
-        uriSuffix = _uriSuffix;
-        emit UriSuffixUpdated(oldSuffix, _uriSuffix, msg.sender);
+    function setUriPrefix(string memory newPrefix) external onlyOwner {
+        string memory oldPrefix = _uriPrefix;
+        _uriPrefix = newPrefix;
+        emit UriPrefixUpdated(oldPrefix, newPrefix, msg.sender);
     }
 
-    function setPreRevealMetadataUri(string memory _preRevealMetadataUri) external onlyOwner {
-        string memory oldUri = preRevealMetadataUri;
-        preRevealMetadataUri = _preRevealMetadataUri;
-        emit PreRevealUriUpdated(oldUri, _preRevealMetadataUri, msg.sender);
-    }
-
-    function setRevealed(bool _state) external onlyOwner {
-        revealed = _state;
-        emit RevealedStateChanged(_state, msg.sender);
+    /**
+     * @notice Set collection-level metadata URI for OpenSea.
+     * @param newContractURI IPFS or HTTP URL to collection metadata JSON
+     */
+    function setContractURI(string memory newContractURI) external onlyOwner {
+        _contractURI = newContractURI;
     }
 
     function setPaused(bool _state) external onlyOwner {
@@ -2706,14 +2754,22 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
         emit MaxSupplyUpdated(oldSupply, _newSupply, msg.sender);
     }
 
-    function setGtdPhaseActive(bool _state) external onlyOwner {
-        gtdPhaseActive = _state;
-        emit GtdPhaseStateChanged(_state, msg.sender);
+    /**
+     * @notice Start the GTD (Guaranteed) minting phase.
+     */
+    function startGtdPhase() external onlyOwner {
+        gtdPhaseActive = true;
+        emit GtdPhaseStateChanged(true, msg.sender);
     }
 
-    function setFcfsPhaseActive(bool _state) external onlyOwner {
-        fcfsPhaseActive = _state;
-        emit FcfsPhaseStateChanged(_state, msg.sender);
+    /**
+     * @notice Start the FCFS (First-Come-First-Served) minting phase.
+     * Automatically disables the GTD phase when FCFS begins.
+     */
+    function startFcfsPhase() external onlyOwner {
+        gtdPhaseActive = false;
+        fcfsPhaseActive = true;
+        emit FcfsPhaseStateChanged(true, msg.sender);
     }
 
     /**
@@ -2737,8 +2793,7 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
             uint256 currentPrice,
             bool isGtdActive,
             bool isFcfsActive,
-            bool isPaused,
-            bool isRevealed
+            bool isPaused
         )
     {
         totalMinted = _totalMinted();
@@ -2747,7 +2802,14 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
         isGtdActive = gtdPhaseActive;
         isFcfsActive = fcfsPhaseActive;
         isPaused = paused;
-        isRevealed = revealed;
+    }
+
+    /**
+     * @notice Returns collection-level metadata URI for OpenSea.
+     * See: https://docs.opensea.io/docs/contract-level-metadata
+     */
+    function contractURI() public view returns (string memory) {
+        return _contractURI;
     }
 
     /**
@@ -2790,6 +2852,78 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
     }
 
     /**
+     * @notice Check if an address is a team wallet.
+     */
+    function isTeamWallet(address account) public view returns (bool) {
+        for (uint256 i = 0; i < teamWallets.length; i++) {
+            if (teamWallets[i] == account) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @notice Get team mint info for a specific address.
+     * @return isTeam Whether the address is a team wallet
+     * @return minted How many NFTs this team wallet has minted
+     * @return remaining How many more NFTs this team wallet can mint
+     */
+    function getTeamMintInfo(address account)
+        external
+        view
+        returns (
+            bool isTeam,
+            uint256 minted,
+            uint256 remaining
+        )
+    {
+        isTeam = isTeamWallet(account);
+        if (isTeam) {
+            minted = teamMinted[account];
+            remaining = MAX_TEAM_MINT_PER_WALLET - minted;
+        }
+    }
+
+    /**
+     * @notice Get comprehensive wallet info for frontend display.
+     * @return isTeam Whether the address is a team wallet
+     * @return isGtdEligible Whether the address could mint in GTD (not verified with Merkle here)
+     * @return isFcfsEligible Whether the address could mint in FCFS (not verified with Merkle here)
+     * @return alreadyMinted Whether the wallet has already minted via GTD/FCFS
+     * @return teamMintedCount How many team NFTs minted (0 if not team)
+     * @return teamMintRemaining How many team NFTs can still mint (0 if not team)
+     * @return isBlacklisted Whether the address is blacklisted
+     */
+    function getWalletInfo(address account)
+        external
+        view
+        returns (
+            bool isTeam,
+            bool isGtdEligible,
+            bool isFcfsEligible,
+            bool alreadyMinted,
+            uint256 teamMintedCount,
+            uint256 teamMintRemaining,
+            bool isBlacklisted
+        )
+    {
+        isTeam = isTeamWallet(account);
+        alreadyMinted = hasMinted[account];
+        isBlacklisted = blacklisted[account];
+        
+        // GTD/FCFS eligibility (actual Merkle verification must be done off-chain)
+        // Here we just check if they haven't minted and aren't blacklisted
+        isGtdEligible = !alreadyMinted && !isBlacklisted;
+        isFcfsEligible = !alreadyMinted && !isBlacklisted;
+        
+        if (isTeam) {
+            teamMintedCount = teamMinted[account];
+            teamMintRemaining = MAX_TEAM_MINT_PER_WALLET - teamMintedCount;
+        }
+    }
+
+    /**
      * @notice EIP-2981 royalty info.
      */
     function royaltyInfo(uint256, uint256 salePrice) external view returns (address receiver, uint256 royaltyAmount) {
@@ -2829,20 +2963,12 @@ contract QuintesNFT is ERC721A, Ownable, DefaultOperatorFilterer, ReentrancyGuar
         returns (string memory)
     {
         require(_exists(_tokenId), "URI query for nonexistent token");
-
-        if (!revealed) {
-            return preRevealMetadataUri;
-        }
-
-        string memory currentBaseURI = _baseURI();
-        return bytes(currentBaseURI).length > 0
-            ? string(abi.encodePacked(currentBaseURI, _tokenId.toString(), uriSuffix))
-            : "";
+        return _baseURI();
     }
 
     // forge-lint: disable-next-line(mixed-case-function)
     function _baseURI() internal view virtual override returns (string memory) {
-        return uriPrefix;
+        return _uriPrefix;
     }
 
     function _setDefaultRoyalty(address receiver, uint96 feeNumerator) internal {

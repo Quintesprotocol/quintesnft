@@ -3,7 +3,7 @@
 import { WagmiProvider } from "wagmi";
 import { ConnectKitProvider } from "connectkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { config } from "./wagmi";
+import { config, targetChainId } from "./wagmi";
 
 const queryClient = new QueryClient();
 
@@ -13,6 +13,7 @@ export const Web3Provider = ({ children }: { children: React.ReactNode }) => {
             <QueryClientProvider client={queryClient}>
                 <ConnectKitProvider
                     mode="dark"
+                    options={{ initialChainId: targetChainId }}
                     customTheme={{
                         "--ck-font-family": "var(--font-inter)",
                         "--ck-accent-color": "#FAFAFA",

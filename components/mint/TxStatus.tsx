@@ -7,13 +7,7 @@ interface TxStatusProps {
 }
 
 export default function TxStatus({ hash, isPending, isConfirming, isSuccess, error }: TxStatusProps) {
-    const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID || 1);
-    const explorerBase =
-        chainId === 11155111
-            ? "https://sepolia.etherscan.io/tx/"
-            : chainId === 1
-            ? "https://etherscan.io/tx/"
-            : "";
+    const explorerBase = "https://etherscan.io/tx/";
     const txHref = hash && explorerBase ? `${explorerBase}${hash}` : undefined;
 
     if (error) {
