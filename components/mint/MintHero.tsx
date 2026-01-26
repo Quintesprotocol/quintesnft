@@ -30,10 +30,19 @@ export default function MintHero() {
                 </h1>
 
                 {/* Subtext */}
-                <p className="text-lg md:text-xl text-quintes-muted mb-10 max-w-md leading-relaxed font-light">
+                <p className="text-lg md:text-xl text-quintes-muted mb-6 max-w-md leading-relaxed font-light">
                     1,000 total supply. Free mint (gas only).
                     One NFT per wallet across all phases.
                 </p>
+
+                {/* Mint Schedule */}
+                <div className="mb-10 p-4 rounded-xl bg-quintes-surface/50 border border-quintes-border/20">
+                    <p className="text-quintes-text font-medium mb-2">Mint schedule:</p>
+                    <ul className="space-y-1.5 text-sm text-quintes-muted">
+                        <li>• Guaranteed phase: <span className="text-quintes-text">Jan 27, 1:00pm UTC</span> (24 hours only)</li>
+                        <li>• FCFS phase: <span className="text-quintes-text">Jan 28, 1:00pm UTC</span> (24 hours only)</li>
+                    </ul>
+                </div>
 
                 {/* Stats Row */}
                 <div className="flex gap-12">
