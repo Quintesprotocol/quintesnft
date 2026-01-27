@@ -15,10 +15,13 @@ const TEAM_WALLETS = [
 // Mainnet is the only supported network.
 const getChain = () => mainnet;
 
+// Mainnet RPC URL (hardcoded for production stability)
+const RPC_URL = "https://eth-mainnet.g.alchemy.com/v2/HxXYMVmwCTrRJTBBw8XC7iuwc8A7sQpm";
+
 // Create public client for contract reads
 const getPublicClient = () => createPublicClient({
     chain: getChain(),
-    transport: http(process.env.NEXT_PUBLIC_RPC_URL),
+    transport: http(RPC_URL),
 });
 
 /**

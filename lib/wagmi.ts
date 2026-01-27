@@ -2,15 +2,15 @@ import { createConfig, http } from "wagmi";
 import { mainnet } from "wagmi/chains";
 import { getDefaultConfig } from "connectkit";
 
-// Use custom RPC URL if provided, otherwise fall back to defaults
-const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL;
+// Mainnet RPC URL (hardcoded for production stability)
+const rpcUrl = "https://eth-mainnet.g.alchemy.com/v2/HxXYMVmwCTrRJTBBw8XC7iuwc8A7sQpm";
 
 // Mainnet is the only supported network.
 const targetChain = mainnet;
 export const targetChainId = targetChain.id;
 const chains = [targetChain] as const;
 
-const transport = rpcUrl ? http(rpcUrl) : http();
+const transport = http(rpcUrl);
 
 export const config = createConfig(
     getDefaultConfig({
